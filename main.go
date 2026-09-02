@@ -27,7 +27,7 @@ func main() {
 	}
 }
 
-// run parses the flags and echoes the resolved configuration for now.
+// run wires flag parsing, target loading and the probe pool together.
 func run(args []string, stdout, stderr io.Writer) error {
 	cfg, err := ParseFlags(args, stderr)
 	if err != nil {
@@ -37,8 +37,19 @@ func run(args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 
-	fmt.Fprintf(stdout, "targets=%s workers=%d timeout=%s default-port=%s\n",
-		cfg.TargetsPath, cfg.Workers, cfg.Timeout, cfg.DefaultPort)
+	file, err := os.Open(cfg.TargetsPath)
+	if err != nil {
+		return fmt.Errorf("open targets: %w", err)
+	}
+	defer file.Close()
+
+	targets, err := LoadTargets(file, cfg.DefaultPort)
+	if err != nil {
+		return err
+	}
+
+	results := Run(targets, cfg.Workers, cfg.Timeout)
+	WriteResults(stdout, results)
 	return nil
 }
 
